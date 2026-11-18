@@ -1,6 +1,7 @@
 library collapsible_side_navigation;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
 
 import 'side_navigation_item.dart';
@@ -75,6 +76,34 @@ class CollapsibleSideNavigationContextProvider extends StatelessWidget {
 }
 
 class CollapsibleSideNavigationContext with ChangeNotifier {
+  bool _notifyScheduled = false;
+
+  /// Avisa os ouvintes sem marcar widgets como sujos no meio de um build:
+  /// durante a fase de build/layout o aviso vai para depois do quadro.
+  void _notify() {
+    final phase = SchedulerBinding.instance.schedulerPhase;
+    if (phase != SchedulerPhase.persistentCallbacks &&
+        phase != SchedulerPhase.midFrameMicrotasks) {
+      notifyListeners();
+      return;
+    }
+    if (_notifyScheduled) return;
+    _notifyScheduled = true;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _notifyScheduled = false;
+      if (_disposed) return;
+      notifyListeners();
+    });
+  }
+
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
   void init({
     required AnimationController animationController,
     required double maxWidth,
@@ -92,7 +121,7 @@ class CollapsibleSideNavigationContext with ChangeNotifier {
     if (_collapseMode == CollapseSideNavigationMode.NONE) _isCollapsed = false;
     _createWidthAnimation();
     _initialized = true;
-    notifyListeners();
+    _notify();
   }
 
   bool Function(List<SideNavigationItem> path)? onTapMenuItem;
@@ -105,7 +134,7 @@ class CollapsibleSideNavigationContext with ChangeNotifier {
   set maxWidth(double v) {
     _maxWidth = v;
     _createWidthAnimation();
-    notifyListeners();
+    _notify();
   }
 
   late double _minWidth;
@@ -113,14 +142,14 @@ class CollapsibleSideNavigationContext with ChangeNotifier {
   set minWidth(double v) {
     _minWidth = v;
     _createWidthAnimation();
-    notifyListeners();
+    _notify();
   }
 
   late bool _isCollapsed;
   bool get isCollapsed => _isCollapsed;
   set isCollapsed(bool v) {
     _isCollapsed = v;
-    notifyListeners();
+    _notify();
   }
 
   void toggle() {
@@ -144,21 +173,21 @@ class CollapsibleSideNavigationContext with ChangeNotifier {
   CollapseSideNavigationMode get collapseMode => _collapseMode;
   set collapseMode(CollapseSideNavigationMode v) {
     _collapseMode = v;
-    notifyListeners();
+    _notify();
   }
 
   late AnimationController _animationController;
   AnimationController get animationController => _animationController;
   set animationController(AnimationController v) {
     _animationController = v;
-    notifyListeners();
+    _notify();
   }
 
   late Animation<double> _widthAnimation;
   Animation<double> get widthAnimation => _widthAnimation;
   set widthAnimation(Animation<double> v) {
     _widthAnimation = v;
-    notifyListeners();
+    _notify();
   }
 
   void _createWidthAnimation() {
@@ -211,18 +240,20 @@ class _CollapsibleSideNavigationController
     if (widget.maxWidth != oldWidget.maxWidth ||
         widget.minWidth != oldWidget.minWidth ||
         widget.collapseMode != oldWidget.collapseMode) {
-      if (widget.collapseMode == CollapseSideNavigationMode.NONE ||
-          !widget.startCollapsed) {
-        _navProvider.expand();
-      } else {
-        _navProvider.collapse();
-      }
+      final expanded = widget.collapseMode == CollapseSideNavigationMode.NONE ||
+          !widget.startCollapsed;
       _navProvider._animationController = _animationController;
       _navProvider._maxWidth = widget.maxWidth;
       _navProvider._minWidth = widget.minWidth;
       _navProvider._collapseMode = widget.collapseMode;
-      _navProvider._isCollapsed = widget.startCollapsed;
+      _navProvider._isCollapsed = !expanded;
       _navProvider._createWidthAnimation();
+      if (expanded) {
+        _animationController.forward();
+      } else {
+        _animationController.reverse();
+      }
+      _navProvider._notify();
     }
     if (widget.onTapMenuItem != oldWidget.onTapMenuItem) {
       _navProvider.onTapMenuItem = widget.onTapMenuItem;

@@ -6,6 +6,9 @@ import 'side_navigation_item.dart';
 
 class CollapsibleTile extends StatelessWidget {
   final SideNavigationItem navigationItem;
+
+  /// Called on a tap in place of the item's own `onTap`: the menu passes one
+  /// that calls the item's `onTap` once `onTapMenuItem` allows the tap.
   final Function? onTap;
   final bool isSelected;
   final bool disableInteraction;
@@ -37,8 +40,11 @@ class CollapsibleTile extends StatelessWidget {
     return InkWell(
       onTap: !disableInteraction
           ? () {
-              if (onTap != null) onTap!();
-              if (navigationItem.onTap != null) navigationItem.onTap!();
+              if (onTap != null) {
+                onTap!();
+              } else {
+                navigationItem.onTap?.call();
+              }
             }
           : null,
       child: Container(

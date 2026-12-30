@@ -5,16 +5,22 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// A leaf of the menu, with a 24 px icon.
-SideNavigationItem leaf(String label, {void Function()? onTap}) =>
+SideNavigationItem leaf(String label, {Object? id, void Function()? onTap}) =>
     SideNavigationItem(
+      id: id,
       label: label,
       icon: (color, size) => Icon(Icons.circle, color: color, size: 24),
       onTap: onTap,
     );
 
 /// An item with subitems.
-SideNavigationItem parent(String label, List<SideNavigationItem> children) =>
+SideNavigationItem parent(
+  String label,
+  List<SideNavigationItem> children, {
+  Object? id,
+}) =>
     SideNavigationItem(
+      id: id,
       label: label,
       icon: (color, size) => Icon(Icons.folder, color: color, size: 24),
       children: children,

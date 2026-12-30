@@ -34,10 +34,16 @@ class CollapsibleSideNavigationMenu extends StatefulWidget {
   final List<SideNavigationItem> menu;
   final bool onTapNestedMenuSelectFirst;
 
+  /// The `id` of the item of the open page, at any level of the menu, such as
+  /// the current route: the menu selects it, with its parents. A new value
+  /// moves the selection, and null leaves the selection to the taps.
+  final Object? selectedId;
+
   const CollapsibleSideNavigationMenu({
     super.key,
     required this.menu,
     this.onTapNestedMenuSelectFirst = false,
+    this.selectedId,
   });
 
   @override
@@ -47,14 +53,39 @@ class CollapsibleSideNavigationMenu extends StatefulWidget {
 
 class _CollapsibleSideNavigationMenuState
     extends State<CollapsibleSideNavigationMenu> {
+  late final CollapsibleSideNavigationMenuContext _menuState;
+
+  @override
+  void initState() {
+    super.initState();
+    _menuState = CollapsibleSideNavigationMenuContext(
+      navigationItems: widget.menu,
+      selected: _pathOfId(widget.menu, widget.selectedId) ?? const [],
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant CollapsibleSideNavigationMenu oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    if (widget.selectedId != oldWidget.selectedId) {
+      _menuState.selected =
+          _pathOfId(_menuState.navigationItems, widget.selectedId) ?? const [];
+    }
+  }
+
+  @override
+  void dispose() {
+    _menuState.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final navState = Provider.of<CollapsibleSideNavigationContext>(context);
 
-    return ChangeNotifierProvider(
-      create: (_) => CollapsibleSideNavigationMenuContext(
-        navigationItems: widget.menu,
-      ),
+    return ChangeNotifierProvider.value(
+      value: _menuState,
       child: Consumer<CollapsibleSideNavigationMenuContext>(
         builder: (context, menuState, child) {
           return ListView.builder(
@@ -243,4 +274,22 @@ class _CollapsibleSideNavigationMenuState
 
     return -1;
   }
+}
+
+/// The index path of the item whose `id` is [id], at any level of [items], or
+/// null when no item has it.
+List<int>? _pathOfId(List<SideNavigationItem> items, Object? id) {
+  if (id == null) return null;
+
+  for (final (index, item) in items.indexed) {
+    if (item.id == id) return [index];
+
+    final children = item.children;
+    if (children != null && children.isNotEmpty) {
+      final path = _pathOfId(children, id);
+      if (path != null) return [index, ...path];
+    }
+  }
+
+  return null;
 }

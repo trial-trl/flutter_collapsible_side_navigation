@@ -11,7 +11,8 @@ class CollapsibleTile extends StatelessWidget {
   final bool disableInteraction;
   final AnimationController? animationController;
 
-  CollapsibleTile({
+  const CollapsibleTile({
+    super.key,
     required this.navigationItem,
     this.isSelected = false,
     this.disableInteraction = false,
@@ -31,7 +32,7 @@ class CollapsibleTile extends StatelessWidget {
       end: 10,
     ).animate(navState.animationController);
 
-    final horizontalPadding = 10.0;
+    const horizontalPadding = 10.0;
 
     return InkWell(
       onTap: !disableInteraction
@@ -42,16 +43,16 @@ class CollapsibleTile extends StatelessWidget {
           : null,
       child: Container(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.all(Radius.circular(10.0)),
+          borderRadius: const BorderRadius.all(Radius.circular(10.0)),
           color: isSelected
               ? Theme.of(context).colorScheme.primaryContainer
               : Colors.transparent,
         ),
-        margin: EdgeInsets.symmetric(
+        margin: const EdgeInsets.symmetric(
           horizontal: 12.0,
           vertical: 4.0,
         ),
-        padding: EdgeInsets.symmetric(
+        padding: const EdgeInsets.symmetric(
           horizontal: horizontalPadding,
           vertical: 6.0,
         ),
@@ -68,18 +69,17 @@ class CollapsibleTile extends StatelessWidget {
                 child: Opacity(
                   opacity: (widthAnimation.value - navState.minWidth) /
                       (navState.maxWidth - navState.minWidth),
-                  child: navigationItem.right != null
-                      ? navigationItem.right
-                      : Text(
-                          navigationItem.label!,
-                          maxLines: 1,
-                          softWrap: false,
-                          overflow: TextOverflow.ellipsis,
-                          style:
-                              Theme.of(context).textTheme.labelMedium!.copyWith(
-                                    color: getForegroundColor(context),
-                                  ),
-                        ),
+                  child: navigationItem.right ??
+                      Text(
+                        navigationItem.label!,
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                        style:
+                            Theme.of(context).textTheme.labelMedium!.copyWith(
+                                  color: getForegroundColor(context),
+                                ),
+                      ),
                 ),
               ),
             ],
@@ -92,6 +92,9 @@ class CollapsibleTile extends StatelessWidget {
   Color getForegroundColor(BuildContext context) {
     if (isSelected) return Theme.of(context).colorScheme.onPrimaryContainer;
 
+    // `onBackground` and not `onSurface`, so that themes that still set
+    // `onBackground` keep the color of the items
+    // ignore: deprecated_member_use
     return Theme.of(context).colorScheme.onBackground;
   }
 }

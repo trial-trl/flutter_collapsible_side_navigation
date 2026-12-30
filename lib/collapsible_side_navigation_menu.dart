@@ -35,12 +35,13 @@ class CollapsibleSideNavigationMenu extends StatefulWidget {
   final bool onTapNestedMenuSelectFirst;
 
   const CollapsibleSideNavigationMenu({
+    super.key,
     required this.menu,
     this.onTapNestedMenuSelectFirst = false,
   });
 
   @override
-  _CollapsibleSideNavigationMenuState createState() =>
+  State<CollapsibleSideNavigationMenu> createState() =>
       _CollapsibleSideNavigationMenuState();
 }
 
@@ -69,9 +70,9 @@ class _CollapsibleSideNavigationMenuState
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        SizedBox(height: 18),
+                        const SizedBox(height: 18),
                         Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 18.0),
+                          padding: const EdgeInsets.symmetric(horizontal: 18.0),
                           child: Text(
                             item.label!,
                             maxLines: 1,
@@ -80,7 +81,7 @@ class _CollapsibleSideNavigationMenuState
                             style: Theme.of(context).textTheme.headlineMedium,
                           ),
                         ),
-                        Divider(height: 1.0)
+                        const Divider(height: 1.0)
                       ],
                     ),
                   ),
@@ -107,14 +108,15 @@ class _CollapsibleSideNavigationMenuState
           currentPath,
           menuState.navigationItems,
         );
-        final isSelected = menuState.selected.length > 0 &&
+        final isSelected = menuState.selected.isNotEmpty &&
             currentIndexPath.indexed.every(
               (e) => menuState.selected.elementAtOrNull(e.$1) == e.$2,
             );
 
-        if (item.children != null && item.children!.length > 0) {
+        if (item.children != null && item.children!.isNotEmpty) {
           return Container(
-            margin: item.isBackButton ? EdgeInsets.only(bottom: 20) : null,
+            margin:
+                item.isBackButton ? const EdgeInsets.only(bottom: 20) : null,
             child: AppExpansionPanelList(
               elevation: 0,
               expansionCallback: (panelIndex, isExpanded) {
@@ -168,7 +170,7 @@ class _CollapsibleSideNavigationMenuState
         }
 
         return Container(
-          margin: item.isBackButton ? EdgeInsets.only(bottom: 20) : null,
+          margin: item.isBackButton ? const EdgeInsets.only(bottom: 20) : null,
           child: CollapsibleTile(
             onTap: () => tapItem(
               menuState,
@@ -215,16 +217,16 @@ class _CollapsibleSideNavigationMenuState
     final List<int> path = [];
     List<SideNavigationItem> reference = startReference;
 
-    items.forEach((item) {
+    for (final item in items) {
       final foundIndex = convertItemToPath(item, reference);
 
       if (foundIndex >= 0) {
-        if (item.children != null && item.children!.length > 0) {
+        if (item.children != null && item.children!.isNotEmpty) {
           reference = item.children!;
         }
-        return path.add(foundIndex);
+        path.add(foundIndex);
       }
-    });
+    }
 
     return path;
   }

@@ -1,6 +1,7 @@
 import 'package:collapsible_side_navigation/collapsible_side_navigation_menu.dart';
 import 'package:collapsible_side_navigation/side_navigation_item.dart';
 import 'package:collapsible_side_navigation/side_navigation_style.dart';
+import 'package:collapsible_side_navigation/side_navigation_tile.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -278,5 +279,50 @@ void main() {
 
     expect(find.text('Home'), findsNothing);
     expect(find.text('All users'), findsOneWidget);
+  });
+
+  group('tileBuilder', () {
+    Widget tile(BuildContext context, SideNavigationTile tile) => TextButton(
+          onPressed: tile.onTap,
+          child:
+              Text('${tile.kind.name} ${tile.item.label} ${tile.isSelected}'),
+        );
+
+    testWidgets('draws the items, the way back and the current area',
+        (tester) async {
+      await tester.pumpWidget(app(CollapsibleSideNavigationMenu(
+        menu: menu(),
+        mode: SideNavigationMenuMode.layered,
+        sectionTitleBuilder: (context, section) => Text(section.label!),
+        tileBuilder: tile,
+      )));
+      await tester.pumpAndSettle();
+      expect(find.text('item Home false'), findsOneWidget);
+
+      await tapText(tester, 'item Users false');
+
+      expect(find.text('back Voltar false'), findsOneWidget);
+      expect(find.text('currentArea Users true'), findsOneWidget);
+      expect(find.text('item All users false'), findsOneWidget);
+
+      await tapText(tester, 'back Voltar false');
+      expect(find.text('item Users true'), findsOneWidget);
+    });
+
+    testWidgets('draws the items of the nested menu', (tester) async {
+      await tester.pumpWidget(app(CollapsibleSideNavigationMenu(
+        menu: [
+          leaf('Home'),
+          parent('Users', [leaf('All users')])
+        ],
+        tileBuilder: tile,
+      )));
+      await tester.pumpAndSettle();
+
+      await tapText(tester, 'item Home false');
+
+      expect(find.text('item Home true'), findsOneWidget);
+      expect(find.text('item Users false'), findsOneWidget);
+    });
   });
 }

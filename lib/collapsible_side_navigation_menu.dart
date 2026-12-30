@@ -6,6 +6,7 @@ import 'collapsible_side_navigation.dart';
 import 'collapsible_tile.dart';
 import 'side_navigation_item.dart';
 import 'side_navigation_style.dart';
+import 'side_navigation_tile.dart';
 
 /// How a menu shows the subitems of an item.
 enum SideNavigationMenuMode {
@@ -90,6 +91,11 @@ class CollapsibleSideNavigationMenu extends StatefulWidget {
   /// from the right to go deeper, from the left to go back.
   final Duration layerTransitionDuration;
 
+  /// Draws the tiles of the menu (its items, the way back and the current
+  /// area) in place of a `CollapsibleTile`, for a look of the app's own.
+  final Widget Function(BuildContext context, SideNavigationTile tile)?
+      tileBuilder;
+
   const CollapsibleSideNavigationMenu({
     super.key,
     required this.menu,
@@ -102,6 +108,7 @@ class CollapsibleSideNavigationMenu extends StatefulWidget {
     this.backIcon = _backIcon,
     this.onBack,
     this.layerTransitionDuration = const Duration(milliseconds: 250),
+    this.tileBuilder,
   });
 
   @override
@@ -244,27 +251,39 @@ class _CollapsibleSideNavigationMenuState
           key: key,
           children: [
             if (area != null) ...[
-              CollapsibleTile(
-                navigationItem: SideNavigationItem(
-                  label: widget.backLabel,
-                  icon: widget.backIcon,
+              renderTile(
+                context,
+                SideNavigationTile(
+                  item: SideNavigationItem(
+                    label: widget.backLabel,
+                    icon: widget.backIcon,
+                  ),
+                  kind: SideNavigationTileKind.back,
+                  onTap: () => goBack(menuState),
                 ),
-                onTap: () => goBack(menuState),
-                style: widget.style,
               ),
               Container(
                 margin: const EdgeInsets.only(bottom: 20),
-                child: CollapsibleTile(
-                  navigationItem: area,
-                  isCurrentArea: true,
-                  style: widget.style,
+                child: renderTile(
+                  context,
+                  SideNavigationTile(
+                    item: area,
+                    kind: SideNavigationTileKind.currentArea,
+                    isSelected: _startsWith(menuState.selected, layer),
+                  ),
                 ),
               ),
             ],
             for (final (index, item) in items.indexed)
               item.isHeader
                   ? renderSection(context, item, navState)
-                  : renderLayerItem(menuState, item, path, [...layer, index]),
+                  : renderLayerItem(
+                      context,
+                      menuState,
+                      item,
+                      path,
+                      [...layer, index],
+                    ),
           ],
         ),
       ),
@@ -272,43 +291,63 @@ class _CollapsibleSideNavigationMenuState
   }
 
   Widget renderLayerItem(
+    BuildContext context,
     CollapsibleSideNavigationMenuContext menuState,
     SideNavigationItem item,
     List<SideNavigationItem> parent,
     List<int> indexPath,
   ) {
     final currentPath = [...parent, item];
-    final isSelected = menuState.selected.isNotEmpty &&
-        indexPath.indexed.every(
-          (e) => menuState.selected.elementAtOrNull(e.$1) == e.$2,
-        );
     final children = item.children;
 
     return Container(
       margin: item.isBackButton ? const EdgeInsets.only(bottom: 20) : null,
-      child: CollapsibleTile(
-        onTap: () {
-          if (children == null || children.isEmpty) {
-            return tapItem(menuState, item, currentPath, indexPath);
-          }
+      child: renderTile(
+        context,
+        SideNavigationTile(
+          item: item,
+          kind: SideNavigationTileKind.item,
+          isSelected: _startsWith(menuState.selected, indexPath),
+          onTap: () {
+            if (children == null || children.isEmpty) {
+              return tapItem(menuState, item, currentPath, indexPath);
+            }
 
-          if (widget.onTapNestedMenuSelectFirst) {
-            return tapItem(
+            if (widget.onTapNestedMenuSelectFirst) {
+              return tapItem(
+                menuState,
+                children.first,
+                [...currentPath, children.first],
+                [...indexPath, 0],
+                openLayer: indexPath,
+              );
+            }
+
+            tapItem(
               menuState,
-              children.first,
-              [...currentPath, children.first],
-              [...indexPath, 0],
+              item,
+              currentPath,
+              indexPath,
               openLayer: indexPath,
             );
-          }
-
-          tapItem(menuState, item, currentPath, indexPath,
-              openLayer: indexPath);
-        },
-        isSelected: isSelected,
-        navigationItem: item,
-        style: widget.style,
+          },
+        ),
       ),
+    );
+  }
+
+  /// A tile drawn by `tileBuilder`, or a `CollapsibleTile`.
+  Widget renderTile(BuildContext context, SideNavigationTile tile) {
+    final tileBuilder = widget.tileBuilder;
+    if (tileBuilder != null) return tileBuilder(context, tile);
+
+    return CollapsibleTile(
+      navigationItem: tile.item,
+      isSelected: tile.isSelected,
+      isCurrentArea: tile.kind == SideNavigationTileKind.currentArea,
+      disableInteraction: tile.onTap == null,
+      onTap: tile.onTap,
+      style: widget.style,
     );
   }
 
@@ -391,11 +430,14 @@ class _CollapsibleSideNavigationMenuState
                 ExpansionPanel(
                   canTapOnHeader: true,
                   backgroundColor: Colors.transparent,
-                  headerBuilder: (context, isExpanded) => CollapsibleTile(
-                    isSelected: isSelected,
-                    navigationItem: item,
-                    disableInteraction: true,
-                    style: widget.style,
+                  // the panel takes the tap
+                  headerBuilder: (context, isExpanded) => renderTile(
+                    context,
+                    SideNavigationTile(
+                      item: item,
+                      kind: SideNavigationTileKind.item,
+                      isSelected: isSelected,
+                    ),
                   ),
                   body: Container(
                     color: Theme.of(context)
@@ -422,16 +464,19 @@ class _CollapsibleSideNavigationMenuState
 
         return Container(
           margin: item.isBackButton ? const EdgeInsets.only(bottom: 20) : null,
-          child: CollapsibleTile(
-            onTap: () => tapItem(
-              menuState,
-              item,
-              currentPath,
-              currentIndexPath,
+          child: renderTile(
+            context,
+            SideNavigationTile(
+              item: item,
+              kind: SideNavigationTileKind.item,
+              isSelected: isSelected,
+              onTap: () => tapItem(
+                menuState,
+                item,
+                currentPath,
+                currentIndexPath,
+              ),
             ),
-            isSelected: isSelected,
-            navigationItem: item,
-            style: widget.style,
           ),
         );
       },
@@ -585,6 +630,13 @@ List<int> _keepLayer(
 
   return _layerOf(newMenu, selected);
 }
+
+/// Whether [path] starts with [prefix], which is not empty: an item is
+/// selected when its path starts the path of the selection.
+bool _startsWith(List<int> path, List<int> prefix) =>
+    prefix.isNotEmpty &&
+    prefix.length <= path.length &&
+    prefix.indexed.every((e) => path[e.$1] == e.$2);
 
 bool _samePath(List<int> a, List<int> b) =>
     a.length == b.length && a.indexed.every((e) => b[e.$1] == e.$2);

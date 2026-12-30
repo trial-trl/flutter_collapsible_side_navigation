@@ -26,6 +26,13 @@ SideNavigationItem parent(
       children: children,
     );
 
+/// The title of a section.
+SideNavigationItem section(String label) => SideNavigationItem(
+      label: label,
+      isHeader: true,
+      icon: (color, size) => const SizedBox.shrink(),
+    );
+
 /// The menu at the left of an empty page, open unless [collapsed].
 Widget app(
   Widget menu, {

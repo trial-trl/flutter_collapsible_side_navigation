@@ -1,4 +1,6 @@
+import 'package:collapsible_side_navigation/collapsible_side_navigation.dart';
 import 'package:collapsible_side_navigation/collapsible_side_navigation_menu.dart';
+import 'package:collapsible_side_navigation/collapsible_side_navigation_toggle.dart';
 import 'package:collapsible_side_navigation/side_navigation_item.dart';
 import 'package:collapsible_side_navigation/side_navigation_style.dart';
 import 'package:flutter/material.dart';
@@ -251,6 +253,55 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(asked, 24);
+    });
+  });
+
+  group('sections', () {
+    Widget sectionApp(Widget menu) => MaterialApp(
+          // the default title is 40 px high, for titles of 14 px
+          theme: ThemeData(
+            textTheme: const TextTheme(headlineMedium: TextStyle(fontSize: 14)),
+          ),
+          home: Scaffold(
+            body: Row(
+              children: [
+                CollapsibleSideNavigation(
+                  collapseMode: CollapseSideNavigationMode.MANUAL,
+                  // the default margins need 68 px for 24 px icons
+                  minWidth: 68,
+                  child: Column(
+                    children: [
+                      Expanded(child: menu),
+                      const CollapsibleSideNavigationMaterialToggle(),
+                    ],
+                  ),
+                ),
+                const Expanded(child: SizedBox()),
+              ],
+            ),
+          ),
+        );
+
+    double opacityOf(WidgetTester tester, String label) => tester
+        .widget<Opacity>(
+          find.ancestor(of: find.text(label), matching: find.byType(Opacity)),
+        )
+        .opacity;
+
+    testWidgets('fade the section titles in as the menu opens', (tester) async {
+      await tester.pumpWidget(sectionApp(CollapsibleSideNavigationMenu(
+        menu: [section('Agency'), leaf('Agents')],
+      )));
+      await tester.pumpAndSettle();
+      expect(opacityOf(tester, 'Agency'), 0);
+
+      await tester.tap(find.byType(CollapsibleSideNavigationMaterialToggle));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(opacityOf(tester, 'Agency'), inExclusiveRange(0, 1));
+
+      await tester.pumpAndSettle();
+      expect(opacityOf(tester, 'Agency'), 1);
     });
   });
 }

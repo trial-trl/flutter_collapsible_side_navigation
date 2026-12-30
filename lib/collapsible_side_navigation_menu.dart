@@ -106,29 +106,16 @@ class _CollapsibleSideNavigationMenuState
               final item = menuState.navigationItems[counter];
 
               if (item.isHeader) {
-                return Opacity(
-                  opacity: (navState.widthAnimation.value - navState.minWidth) /
-                      (navState.maxWidth - navState.minWidth),
-                  child: SizedBox(
-                    height: 40,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const SizedBox(height: 18),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 18.0),
-                          child: Text(
-                            item.label!,
-                            maxLines: 1,
-                            softWrap: false,
-                            overflow: TextOverflow.ellipsis,
-                            style: Theme.of(context).textTheme.headlineMedium,
-                          ),
-                        ),
-                        const Divider(height: 1.0)
-                      ],
-                    ),
+                // follows the width of the menu, frame by frame
+                return AnimatedBuilder(
+                  animation: navState.animationController,
+                  builder: (context, child) => Opacity(
+                    opacity:
+                        (navState.widthAnimation.value - navState.minWidth) /
+                            (navState.maxWidth - navState.minWidth),
+                    child: child,
                   ),
+                  child: sectionTitle(context, item),
                 );
               }
 
@@ -137,6 +124,29 @@ class _CollapsibleSideNavigationMenuState
             itemCount: menuState.navigationItems.length,
           );
         },
+      ),
+    );
+  }
+
+  Widget sectionTitle(BuildContext context, SideNavigationItem item) {
+    return SizedBox(
+      height: 40,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: 18),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18.0),
+            child: Text(
+              item.label!,
+              maxLines: 1,
+              softWrap: false,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.headlineMedium,
+            ),
+          ),
+          const Divider(height: 1.0)
+        ],
       ),
     );
   }

@@ -44,12 +44,18 @@ class CollapsibleSideNavigationMenu extends StatefulWidget {
   /// menu in 56 px.
   final SideNavigationStyle style;
 
+  /// Builds the title of a section (an item with `isHeader`), in place of the
+  /// default one. The menu fades it in and out as it opens and closes.
+  final Widget Function(BuildContext context, SideNavigationItem section)?
+      sectionTitleBuilder;
+
   const CollapsibleSideNavigationMenu({
     super.key,
     required this.menu,
     this.onTapNestedMenuSelectFirst = false,
     this.selectedId,
     this.style = const SideNavigationStyle(),
+    this.sectionTitleBuilder,
   });
 
   @override
@@ -115,7 +121,8 @@ class _CollapsibleSideNavigationMenuState
                             (navState.maxWidth - navState.minWidth),
                     child: child,
                   ),
-                  child: sectionTitle(context, item),
+                  child: widget.sectionTitleBuilder?.call(context, item) ??
+                      sectionTitle(context, item),
                 );
               }
 

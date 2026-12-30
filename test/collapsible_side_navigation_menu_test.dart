@@ -303,5 +303,18 @@ void main() {
       await tester.pumpAndSettle();
       expect(opacityOf(tester, 'Agency'), 1);
     });
+
+    testWidgets('build the section titles with sectionTitleBuilder',
+        (tester) async {
+      await tester.pumpWidget(app(CollapsibleSideNavigationMenu(
+        menu: [section('Agency'), leaf('Agents')],
+        sectionTitleBuilder: (context, section) =>
+            Text('Section ${section.label}'),
+      )));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Section Agency'), findsOneWidget);
+      expect(find.text('Agency'), findsNothing);
+    });
   });
 }

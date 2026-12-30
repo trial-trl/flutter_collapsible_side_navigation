@@ -34,6 +34,7 @@ Widget layered({
   bool selectFirst = false,
   void Function(List<SideNavigationItem> path)? onBack,
   bool Function(List<SideNavigationItem> path)? onTapMenuItem,
+  Duration duration = const Duration(milliseconds: 250),
 }) =>
     app(
       CollapsibleSideNavigationMenu(
@@ -42,6 +43,7 @@ Widget layered({
         selectedId: selectedId,
         onTapNestedMenuSelectFirst: selectFirst,
         onBack: onBack,
+        layerTransitionDuration: duration,
         sectionTitleBuilder: (context, section) => Text(section.label!),
       ),
       onTapMenuItem: onTapMenuItem,
@@ -226,5 +228,55 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(tester.getCenter(find.byIcon(Icons.arrow_back)).dx, 28);
+  });
+
+  testWidgets('slides the deeper level in from the right', (tester) async {
+    await tester.pumpWidget(layered());
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Users'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    // both levels on screen, the new one at the right of the old one
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('All users'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('All users')).dx,
+      greaterThan(tester.getTopLeft(find.text('Home')).dx),
+    );
+
+    await tester.pumpAndSettle();
+    expect(find.text('Home'), findsNothing);
+  });
+
+  testWidgets('slides the level before in from the left', (tester) async {
+    await tester.pumpWidget(layered());
+    await tester.pumpAndSettle();
+    await tapText(tester, 'Users');
+
+    await tester.tap(find.text('Voltar'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(
+      tester.getTopLeft(find.text('Home')).dx,
+      lessThan(tester.getTopLeft(find.text('All users')).dx),
+    );
+
+    await tester.pumpAndSettle();
+    expect(find.text('All users'), findsNothing);
+  });
+
+  testWidgets('switches at once with no transition time', (tester) async {
+    await tester.pumpWidget(layered(duration: Duration.zero));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Users'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Home'), findsNothing);
+    expect(find.text('All users'), findsOneWidget);
   });
 }

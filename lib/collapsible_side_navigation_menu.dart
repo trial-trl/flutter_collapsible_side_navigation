@@ -86,6 +86,10 @@ class CollapsibleSideNavigationMenu extends StatefulWidget {
   /// the item whose subitems are now shown (empty at the top level).
   final void Function(List<SideNavigationItem> path)? onBack;
 
+  /// In the layered mode, how long a level takes to slide in place of another:
+  /// from the right to go deeper, from the left to go back.
+  final Duration layerTransitionDuration;
+
   const CollapsibleSideNavigationMenu({
     super.key,
     required this.menu,
@@ -97,6 +101,7 @@ class CollapsibleSideNavigationMenu extends StatefulWidget {
     this.backLabel = 'Voltar',
     this.backIcon = _backIcon,
     this.onBack,
+    this.layerTransitionDuration = const Duration(milliseconds: 250),
   });
 
   @override
@@ -107,6 +112,10 @@ class CollapsibleSideNavigationMenu extends StatefulWidget {
 class _CollapsibleSideNavigationMenuState
     extends State<CollapsibleSideNavigationMenu> {
   late final CollapsibleSideNavigationMenuContext _menuState;
+
+  /// Whether the last change of level went deeper, which sets the side the
+  /// new level slides in from.
+  bool _forward = true;
 
   @override
   void initState() {
@@ -139,6 +148,7 @@ class _CollapsibleSideNavigationMenuState
     }
     _menuState.selected = selected;
     if (!_samePath(layer, _menuState.layer)) {
+      _forward = layer.length >= _menuState.layer.length;
       _menuState.layer = layer;
     }
   }
@@ -207,31 +217,57 @@ class _CollapsibleSideNavigationMenuState
     final layer = area == null ? const <int>[] : menuState.layer;
     final items = area?.children ?? menuState.navigationItems;
 
-    return ListView(
-      children: [
-        if (area != null) ...[
-          CollapsibleTile(
-            navigationItem: SideNavigationItem(
-              label: widget.backLabel,
-              icon: widget.backIcon,
-            ),
-            onTap: () => goBack(menuState),
-            style: widget.style,
-          ),
-          Container(
-            margin: const EdgeInsets.only(bottom: 20),
-            child: CollapsibleTile(
-              navigationItem: area,
-              isCurrentArea: true,
-              style: widget.style,
-            ),
-          ),
-        ],
-        for (final (index, item) in items.indexed)
-          item.isHeader
-              ? renderSection(context, item, navState)
-              : renderLayerItem(menuState, item, path, [...layer, index]),
-      ],
+    final key = ValueKey('layer ${layer.join('/')}');
+    final direction = _forward ? 1.0 : -1.0;
+
+    return ClipRect(
+      child: AnimatedSwitcher(
+        duration: widget.layerTransitionDuration,
+        switchInCurve: Curves.easeOut,
+        switchOutCurve: Curves.easeIn,
+        layoutBuilder: (currentChild, previousChildren) => Stack(
+          fit: StackFit.expand,
+          children: [
+            ...previousChildren,
+            if (currentChild != null) currentChild
+          ],
+        ),
+        // the new level comes from one side and the old one leaves by the other
+        transitionBuilder: (child, animation) => SlideTransition(
+          position: Tween<Offset>(
+            begin: Offset(child.key == key ? direction : -direction, 0),
+            end: Offset.zero,
+          ).animate(animation),
+          child: FadeTransition(opacity: animation, child: child),
+        ),
+        child: ListView(
+          key: key,
+          children: [
+            if (area != null) ...[
+              CollapsibleTile(
+                navigationItem: SideNavigationItem(
+                  label: widget.backLabel,
+                  icon: widget.backIcon,
+                ),
+                onTap: () => goBack(menuState),
+                style: widget.style,
+              ),
+              Container(
+                margin: const EdgeInsets.only(bottom: 20),
+                child: CollapsibleTile(
+                  navigationItem: area,
+                  isCurrentArea: true,
+                  style: widget.style,
+                ),
+              ),
+            ],
+            for (final (index, item) in items.indexed)
+              item.isHeader
+                  ? renderSection(context, item, navState)
+                  : renderLayerItem(menuState, item, path, [...layer, index]),
+          ],
+        ),
+      ),
     );
   }
 
@@ -281,6 +317,7 @@ class _CollapsibleSideNavigationMenuState
     final layer = menuState.layer;
     if (layer.isEmpty) return;
 
+    _forward = false;
     menuState.layer = layer.sublist(0, layer.length - 1);
     widget.onBack?.call(
       _itemsOfPath(menuState.navigationItems, menuState.layer) ?? const [],
@@ -421,6 +458,7 @@ class _CollapsibleSideNavigationMenuState
 
     menuState.selected = currentIndexPath;
     if (openLayer != null) {
+      _forward = true;
       menuState.layer = openLayer;
     }
 

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import 'collapsible_side_navigation.dart';
 import 'side_navigation_item.dart';
+import 'side_navigation_style.dart';
 
 class CollapsibleTile extends StatelessWidget {
   final SideNavigationItem navigationItem;
@@ -13,6 +14,7 @@ class CollapsibleTile extends StatelessWidget {
   final bool isSelected;
   final bool disableInteraction;
   final AnimationController? animationController;
+  final SideNavigationStyle style;
 
   const CollapsibleTile({
     super.key,
@@ -21,6 +23,7 @@ class CollapsibleTile extends StatelessWidget {
     this.disableInteraction = false,
     this.onTap,
     this.animationController,
+    this.style = const SideNavigationStyle(),
   });
 
   @override
@@ -32,10 +35,8 @@ class CollapsibleTile extends StatelessWidget {
     ).animate(navState.animationController);
     final sizedBoxAnimation = Tween<double>(
       begin: 0,
-      end: 10,
+      end: style.iconLabelGap,
     ).animate(navState.animationController);
-
-    const horizontalPadding = 10.0;
 
     return InkWell(
       onTap: !disableInteraction
@@ -49,26 +50,21 @@ class CollapsibleTile extends StatelessWidget {
           : null,
       child: Container(
         decoration: BoxDecoration(
-          borderRadius: const BorderRadius.all(Radius.circular(10.0)),
+          borderRadius: style.itemBorderRadius,
           color: isSelected
               ? Theme.of(context).colorScheme.primaryContainer
               : Colors.transparent,
         ),
-        margin: const EdgeInsets.symmetric(
-          horizontal: 12.0,
-          vertical: 4.0,
-        ),
-        padding: const EdgeInsets.symmetric(
-          horizontal: horizontalPadding,
-          vertical: 6.0,
-        ),
+        margin: style.itemMargin,
+        padding: style.itemPadding,
         child: AnimatedBuilder(
           animation: navState.animationController,
           builder: (context, child) => Row(
             children: [
               navigationItem.icon(
                 getForegroundColor(context),
-                (navState.minWidth + (horizontalPadding * 2)) / 2,
+                style.iconSize ??
+                    (navState.minWidth + style.itemPadding.horizontal) / 2,
               ),
               SizedBox.square(dimension: sizedBoxAnimation.value),
               Expanded(

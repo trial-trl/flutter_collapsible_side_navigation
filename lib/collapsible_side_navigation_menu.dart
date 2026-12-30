@@ -5,6 +5,7 @@ import '../app_expansible_panel_list.dart';
 import 'collapsible_side_navigation.dart';
 import 'collapsible_tile.dart';
 import 'side_navigation_item.dart';
+import 'side_navigation_style.dart';
 
 class CollapsibleSideNavigationMenuContext with ChangeNotifier {
   late List<int> _selected;
@@ -39,11 +40,16 @@ class CollapsibleSideNavigationMenu extends StatefulWidget {
   /// moves the selection, and null leaves the selection to the taps.
   final Object? selectedId;
 
+  /// Spacing and sizes of the items, such as the margins that fit the closed
+  /// menu in 56 px.
+  final SideNavigationStyle style;
+
   const CollapsibleSideNavigationMenu({
     super.key,
     required this.menu,
     this.onTapNestedMenuSelectFirst = false,
     this.selectedId,
+    this.style = const SideNavigationStyle(),
   });
 
   @override
@@ -183,6 +189,7 @@ class _CollapsibleSideNavigationMenuState
                     isSelected: isSelected,
                     navigationItem: item,
                     disableInteraction: true,
+                    style: widget.style,
                   ),
                   body: Container(
                     color: Theme.of(context)
@@ -218,6 +225,7 @@ class _CollapsibleSideNavigationMenuState
             ),
             isSelected: isSelected,
             navigationItem: item,
+            style: widget.style,
           ),
         );
       },

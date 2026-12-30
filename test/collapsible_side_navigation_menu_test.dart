@@ -1,5 +1,7 @@
 import 'package:collapsible_side_navigation/collapsible_side_navigation_menu.dart';
 import 'package:collapsible_side_navigation/side_navigation_item.dart';
+import 'package:collapsible_side_navigation/side_navigation_style.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'helpers.dart';
@@ -194,6 +196,61 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tileOf(tester, 'Users').isSelected, isTrue);
+    });
+  });
+
+  group('style', () {
+    testWidgets('keeps the margins of before by default', (tester) async {
+      await tester.pumpWidget(app(
+        CollapsibleSideNavigationMenu(menu: [leaf('Home')]),
+        collapsed: true,
+        minWidth: 68,
+      ));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      // 12 of margin, 10 of padding and half of the 24 px icon
+      expect(tester.getCenter(find.byIcon(Icons.circle)).dx, 34);
+    });
+
+    testWidgets('fits the closed menu in 56 px with a margin of 6',
+        (tester) async {
+      await tester.pumpWidget(app(
+        CollapsibleSideNavigationMenu(
+          menu: [
+            leaf('Home'),
+            parent('Users', [leaf('All users')])
+          ],
+          style: const SideNavigationStyle(
+            itemMargin: EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          ),
+        ),
+        collapsed: true,
+      ));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(tester.getCenter(find.byIcon(Icons.circle).first).dx, 28);
+      expect(tester.getCenter(find.byIcon(Icons.folder)).dx, 28);
+    });
+
+    testWidgets('passes iconSize to the icon builders', (tester) async {
+      double? asked;
+      await tester.pumpWidget(app(CollapsibleSideNavigationMenu(
+        menu: [
+          SideNavigationItem(
+            label: 'Home',
+            icon: (color, size) {
+              asked = size;
+              return Icon(Icons.home, color: color, size: size);
+            },
+          ),
+        ],
+        style: const SideNavigationStyle(iconSize: 24),
+      )));
+      await tester.pumpAndSettle();
+
+      expect(asked, 24);
     });
   });
 }

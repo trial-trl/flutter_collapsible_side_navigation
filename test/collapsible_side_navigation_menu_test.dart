@@ -110,4 +110,90 @@ void main() {
       expect(tileOf(tester, 'Users').isSelected, isFalse);
     });
   });
+
+  group('new menu', () {
+    testWidgets('shows a new menu without recreating the widget',
+        (tester) async {
+      await tester.pumpWidget(app(CollapsibleSideNavigationMenu(
+        menu: [leaf('Home'), leaf('Users')],
+      )));
+      await tester.pumpAndSettle();
+      final state = tester.state(find.byType(CollapsibleSideNavigationMenu));
+
+      await tester.pumpWidget(app(CollapsibleSideNavigationMenu(
+        menu: [leaf('Projects'), leaf('Finances')],
+      )));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Projects'), findsOneWidget);
+      expect(find.text('Finances'), findsOneWidget);
+      expect(find.text('Home'), findsNothing);
+      expect(
+        tester.state(find.byType(CollapsibleSideNavigationMenu)),
+        same(state),
+      );
+    });
+
+    testWidgets('keeps the selected item by its id', (tester) async {
+      await tester.pumpWidget(app(CollapsibleSideNavigationMenu(
+        menu: [leaf('Home', id: '/'), leaf('Users', id: '/users')],
+      )));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Users'));
+      await tester.pumpAndSettle();
+
+      // new items, in another order
+      await tester.pumpWidget(app(CollapsibleSideNavigationMenu(
+        menu: [
+          leaf('Users', id: '/users'),
+          leaf('Projects', id: '/projects'),
+          leaf('Home', id: '/'),
+        ],
+      )));
+      await tester.pumpAndSettle();
+
+      expect(tileOf(tester, 'Users').isSelected, isTrue);
+      expect(tileOf(tester, 'Projects').isSelected, isFalse);
+    });
+
+    testWidgets(
+        'keeps the position of an item without id while it exists, '
+        'and clears it when it does not', (tester) async {
+      await tester.pumpWidget(app(CollapsibleSideNavigationMenu(
+        menu: [leaf('Home'), leaf('Users')],
+      )));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Users'));
+      await tester.pumpAndSettle();
+
+      // rebuilt with new objects, as an app does on every build
+      await tester.pumpWidget(app(CollapsibleSideNavigationMenu(
+        menu: [leaf('Home'), leaf('Users')],
+      )));
+      await tester.pumpAndSettle();
+      expect(tileOf(tester, 'Users').isSelected, isTrue);
+
+      await tester.pumpWidget(app(CollapsibleSideNavigationMenu(
+        menu: [leaf('Home')],
+      )));
+      await tester.pumpAndSettle();
+      expect(tileOf(tester, 'Home').isSelected, isFalse);
+    });
+
+    testWidgets('follows selectedId in the new menu', (tester) async {
+      await tester.pumpWidget(app(CollapsibleSideNavigationMenu(
+        menu: [leaf('Home', id: '/')],
+        selectedId: '/users',
+      )));
+      await tester.pumpAndSettle();
+
+      await tester.pumpWidget(app(CollapsibleSideNavigationMenu(
+        menu: [leaf('Home', id: '/'), leaf('Users', id: '/users')],
+        selectedId: '/users',
+      )));
+      await tester.pumpAndSettle();
+
+      expect(tileOf(tester, 'Users').isSelected, isTrue);
+    });
+  });
 }

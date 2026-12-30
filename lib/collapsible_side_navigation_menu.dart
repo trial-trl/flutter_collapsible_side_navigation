@@ -68,10 +68,17 @@ class _CollapsibleSideNavigationMenuState
   void didUpdateWidget(covariant CollapsibleSideNavigationMenu oldWidget) {
     super.didUpdateWidget(oldWidget);
 
-    if (widget.selectedId != oldWidget.selectedId) {
-      _menuState.selected =
-          _pathOfId(_menuState.navigationItems, widget.selectedId) ?? const [];
+    final menuChanged = widget.menu != oldWidget.menu;
+    final selectedIdChanged = widget.selectedId != oldWidget.selectedId;
+    if (!menuChanged && !selectedIdChanged) return;
+
+    final selected = widget.selectedId != null || selectedIdChanged
+        ? _pathOfId(widget.menu, widget.selectedId) ?? const <int>[]
+        : _keepSelection(oldWidget.menu, widget.menu, _menuState.selected);
+    if (menuChanged) {
+      _menuState.navigationItems = widget.menu;
     }
+    _menuState.selected = selected;
   }
 
   @override
@@ -292,4 +299,38 @@ List<int>? _pathOfId(List<SideNavigationItem> items, Object? id) {
   }
 
   return null;
+}
+
+/// The items of [items] along the index [path], or null when the path no
+/// longer exists.
+List<SideNavigationItem>? _itemsOfPath(
+  List<SideNavigationItem> items,
+  List<int> path,
+) {
+  final result = <SideNavigationItem>[];
+  var level = items;
+
+  for (final index in path) {
+    if (index < 0 || index >= level.length) return null;
+
+    result.add(level[index]);
+    level = level[index].children ?? const [];
+  }
+
+  return result;
+}
+
+/// The selection of [oldMenu] in [newMenu]: the same item when it has an
+/// `id`; otherwise the same position, while it still exists.
+List<int> _keepSelection(
+  List<SideNavigationItem> oldMenu,
+  List<SideNavigationItem> newMenu,
+  List<int> selected,
+) {
+  if (selected.isEmpty) return selected;
+
+  final id = _itemsOfPath(oldMenu, selected)?.last.id;
+  if (id != null) return _pathOfId(newMenu, id) ?? const [];
+
+  return _itemsOfPath(newMenu, selected) != null ? selected : const [];
 }

@@ -3,20 +3,32 @@ import 'package:provider/provider.dart';
 
 import 'collapsible_side_navigation.dart';
 import 'side_navigation_item.dart';
+import 'side_navigation_style.dart';
 
 class CollapsibleTile extends StatelessWidget {
   final SideNavigationItem navigationItem;
+
+  /// Called on a tap in place of the item's own `onTap`: the menu passes one
+  /// that calls the item's `onTap` once `onTapMenuItem` allows the tap.
   final Function? onTap;
   final bool isSelected;
+
+  /// The item whose subitems a layered menu shows: in the colors of a
+  /// selected item, without its background, and not tapped.
+  final bool isCurrentArea;
   final bool disableInteraction;
   final AnimationController? animationController;
+  final SideNavigationStyle style;
 
-  CollapsibleTile({
+  const CollapsibleTile({
+    super.key,
     required this.navigationItem,
     this.isSelected = false,
+    this.isCurrentArea = false,
     this.disableInteraction = false,
     this.onTap,
     this.animationController,
+    this.style = const SideNavigationStyle(),
   });
 
   @override
@@ -28,58 +40,53 @@ class CollapsibleTile extends StatelessWidget {
     ).animate(navState.animationController);
     final sizedBoxAnimation = Tween<double>(
       begin: 0,
-      end: 10,
+      end: style.iconLabelGap,
     ).animate(navState.animationController);
 
-    final horizontalPadding = 10.0;
-
     return InkWell(
-      onTap: !disableInteraction
+      onTap: !disableInteraction && !isCurrentArea
           ? () {
-              if (onTap != null) onTap!();
-              if (navigationItem.onTap != null) navigationItem.onTap!();
+              if (onTap != null) {
+                onTap!();
+              } else {
+                navigationItem.onTap?.call();
+              }
             }
           : null,
       child: Container(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.all(Radius.circular(10.0)),
-          color: isSelected
+          borderRadius: style.itemBorderRadius,
+          color: isSelected && !isCurrentArea
               ? Theme.of(context).colorScheme.primaryContainer
               : Colors.transparent,
         ),
-        margin: EdgeInsets.symmetric(
-          horizontal: 12.0,
-          vertical: 4.0,
-        ),
-        padding: EdgeInsets.symmetric(
-          horizontal: horizontalPadding,
-          vertical: 6.0,
-        ),
+        margin: style.itemMargin,
+        padding: style.itemPadding,
         child: AnimatedBuilder(
           animation: navState.animationController,
           builder: (context, child) => Row(
             children: [
               navigationItem.icon(
                 getForegroundColor(context),
-                (navState.minWidth + (horizontalPadding * 2)) / 2,
+                style.iconSize ??
+                    (navState.minWidth + style.itemPadding.horizontal) / 2,
               ),
               SizedBox.square(dimension: sizedBoxAnimation.value),
               Expanded(
                 child: Opacity(
                   opacity: (widthAnimation.value - navState.minWidth) /
                       (navState.maxWidth - navState.minWidth),
-                  child: navigationItem.right != null
-                      ? navigationItem.right
-                      : Text(
-                          navigationItem.label!,
-                          maxLines: 1,
-                          softWrap: false,
-                          overflow: TextOverflow.ellipsis,
-                          style:
-                              Theme.of(context).textTheme.labelMedium!.copyWith(
-                                    color: getForegroundColor(context),
-                                  ),
-                        ),
+                  child: navigationItem.right ??
+                      Text(
+                        navigationItem.label!,
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                        style:
+                            Theme.of(context).textTheme.labelMedium!.copyWith(
+                                  color: getForegroundColor(context),
+                                ),
+                      ),
                 ),
               ),
             ],
@@ -90,8 +97,13 @@ class CollapsibleTile extends StatelessWidget {
   }
 
   Color getForegroundColor(BuildContext context) {
-    if (isSelected) return Theme.of(context).colorScheme.onPrimaryContainer;
+    if (isSelected || isCurrentArea) {
+      return Theme.of(context).colorScheme.onPrimaryContainer;
+    }
 
+    // `onBackground` and not `onSurface`, so that themes that still set
+    // `onBackground` keep the color of the items
+    // ignore: deprecated_member_use
     return Theme.of(context).colorScheme.onBackground;
   }
 }

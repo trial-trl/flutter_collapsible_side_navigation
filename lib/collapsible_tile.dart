@@ -12,6 +12,10 @@ class CollapsibleTile extends StatelessWidget {
   /// that calls the item's `onTap` once `onTapMenuItem` allows the tap.
   final Function? onTap;
   final bool isSelected;
+
+  /// The item whose subitems a layered menu shows: in the colors of a
+  /// selected item, without its background, and not tapped.
+  final bool isCurrentArea;
   final bool disableInteraction;
   final AnimationController? animationController;
   final SideNavigationStyle style;
@@ -20,6 +24,7 @@ class CollapsibleTile extends StatelessWidget {
     super.key,
     required this.navigationItem,
     this.isSelected = false,
+    this.isCurrentArea = false,
     this.disableInteraction = false,
     this.onTap,
     this.animationController,
@@ -39,7 +44,7 @@ class CollapsibleTile extends StatelessWidget {
     ).animate(navState.animationController);
 
     return InkWell(
-      onTap: !disableInteraction
+      onTap: !disableInteraction && !isCurrentArea
           ? () {
               if (onTap != null) {
                 onTap!();
@@ -51,7 +56,7 @@ class CollapsibleTile extends StatelessWidget {
       child: Container(
         decoration: BoxDecoration(
           borderRadius: style.itemBorderRadius,
-          color: isSelected
+          color: isSelected && !isCurrentArea
               ? Theme.of(context).colorScheme.primaryContainer
               : Colors.transparent,
         ),
@@ -92,7 +97,9 @@ class CollapsibleTile extends StatelessWidget {
   }
 
   Color getForegroundColor(BuildContext context) {
-    if (isSelected) return Theme.of(context).colorScheme.onPrimaryContainer;
+    if (isSelected || isCurrentArea) {
+      return Theme.of(context).colorScheme.onPrimaryContainer;
+    }
 
     // `onBackground` and not `onSurface`, so that themes that still set
     // `onBackground` keep the color of the items

@@ -7,6 +7,16 @@ import 'collapsible_tile.dart';
 import 'side_navigation_item.dart';
 import 'side_navigation_style.dart';
 
+/// How a menu shows the subitems of an item.
+enum SideNavigationMenuMode {
+  /// Below the item, which stays in its level: the default.
+  nested,
+
+  /// In place of the items of its level, with the way back on top and the
+  /// item as the current area, as in the menu of 2021 of the TRIAL Admin.
+  layered,
+}
+
 class CollapsibleSideNavigationMenuContext with ChangeNotifier {
   late List<int> _selected;
   List<int> get selected => _selected;
@@ -22,12 +32,24 @@ class CollapsibleSideNavigationMenuContext with ChangeNotifier {
     notifyListeners();
   }
 
+  late List<int> _layer;
+
+  /// In the layered mode, the index path of the item whose subitems are
+  /// shown, the current area; empty at the top level.
+  List<int> get layer => _layer;
+  set layer(List<int> v) {
+    _layer = v;
+    notifyListeners();
+  }
+
   CollapsibleSideNavigationMenuContext({
     List<int> selected = const [],
     List<SideNavigationItem> navigationItems = const [],
+    List<int> layer = const [],
   }) {
     _selected = selected;
     _navigationItems = navigationItems;
+    _layer = layer;
   }
 }
 
@@ -49,6 +71,21 @@ class CollapsibleSideNavigationMenu extends StatefulWidget {
   final Widget Function(BuildContext context, SideNavigationItem section)?
       sectionTitleBuilder;
 
+  /// How the subitems of an item are shown: below it, or in place of its
+  /// level.
+  final SideNavigationMenuMode mode;
+
+  /// In the layered mode, the label of the way back to the level before.
+  final String backLabel;
+
+  /// In the layered mode, the icon of the way back to the level before: by
+  /// default, the arrow back at the size of the icon theme.
+  final Widget Function(Color? color, double? size) backIcon;
+
+  /// In the layered mode, called after a tap on the way back, with the path of
+  /// the item whose subitems are now shown (empty at the top level).
+  final void Function(List<SideNavigationItem> path)? onBack;
+
   const CollapsibleSideNavigationMenu({
     super.key,
     required this.menu,
@@ -56,6 +93,10 @@ class CollapsibleSideNavigationMenu extends StatefulWidget {
     this.selectedId,
     this.style = const SideNavigationStyle(),
     this.sectionTitleBuilder,
+    this.mode = SideNavigationMenuMode.nested,
+    this.backLabel = 'Voltar',
+    this.backIcon = _backIcon,
+    this.onBack,
   });
 
   @override
@@ -70,9 +111,11 @@ class _CollapsibleSideNavigationMenuState
   @override
   void initState() {
     super.initState();
+    final selected = _pathOfId(widget.menu, widget.selectedId) ?? const <int>[];
     _menuState = CollapsibleSideNavigationMenuContext(
       navigationItems: widget.menu,
-      selected: _pathOfId(widget.menu, widget.selectedId) ?? const [],
+      selected: selected,
+      layer: _layerOf(widget.menu, selected),
     );
   }
 
@@ -87,10 +130,17 @@ class _CollapsibleSideNavigationMenuState
     final selected = widget.selectedId != null || selectedIdChanged
         ? _pathOfId(widget.menu, widget.selectedId) ?? const <int>[]
         : _keepSelection(oldWidget.menu, widget.menu, _menuState.selected);
+    // a new page opens its level; a new menu keeps the level on screen
+    final layer = selectedIdChanged
+        ? _layerOf(widget.menu, selected)
+        : _keepLayer(oldWidget.menu, widget.menu, _menuState.layer, selected);
     if (menuChanged) {
       _menuState.navigationItems = widget.menu;
     }
     _menuState.selected = selected;
+    if (!_samePath(layer, _menuState.layer)) {
+      _menuState.layer = layer;
+    }
   }
 
   @override
@@ -107,24 +157,15 @@ class _CollapsibleSideNavigationMenuState
       value: _menuState,
       child: Consumer<CollapsibleSideNavigationMenuContext>(
         builder: (context, menuState, child) {
+          if (widget.mode == SideNavigationMenuMode.layered) {
+            return renderLayer(context, menuState, navState);
+          }
+
           return ListView.builder(
             itemBuilder: (context, counter) {
               final item = menuState.navigationItems[counter];
 
-              if (item.isHeader) {
-                // follows the width of the menu, frame by frame
-                return AnimatedBuilder(
-                  animation: navState.animationController,
-                  builder: (context, child) => Opacity(
-                    opacity:
-                        (navState.widthAnimation.value - navState.minWidth) /
-                            (navState.maxWidth - navState.minWidth),
-                    child: child,
-                  ),
-                  child: widget.sectionTitleBuilder?.call(context, item) ??
-                      sectionTitle(context, item),
-                );
-              }
+              if (item.isHeader) return renderSection(context, item, navState);
 
               return renderItemMenu(item);
             },
@@ -132,6 +173,117 @@ class _CollapsibleSideNavigationMenuState
           );
         },
       ),
+    );
+  }
+
+  Widget renderSection(
+    BuildContext context,
+    SideNavigationItem item,
+    CollapsibleSideNavigationContext navState,
+  ) {
+    // follows the width of the menu, frame by frame
+    return AnimatedBuilder(
+      animation: navState.animationController,
+      builder: (context, child) => Opacity(
+        opacity: (navState.widthAnimation.value - navState.minWidth) /
+            (navState.maxWidth - navState.minWidth),
+        child: child,
+      ),
+      child: widget.sectionTitleBuilder?.call(context, item) ??
+          sectionTitle(context, item),
+    );
+  }
+
+  /// A level of the layered menu: the way back, the current area and its
+  /// subitems, or the items of the top level.
+  Widget renderLayer(
+    BuildContext context,
+    CollapsibleSideNavigationMenuContext menuState,
+    CollapsibleSideNavigationContext navState,
+  ) {
+    final path = _itemsOfPath(menuState.navigationItems, menuState.layer) ??
+        const <SideNavigationItem>[];
+    final area = path.isEmpty ? null : path.last;
+    final layer = area == null ? const <int>[] : menuState.layer;
+    final items = area?.children ?? menuState.navigationItems;
+
+    return ListView(
+      children: [
+        if (area != null) ...[
+          CollapsibleTile(
+            navigationItem: SideNavigationItem(
+              label: widget.backLabel,
+              icon: widget.backIcon,
+            ),
+            onTap: () => goBack(menuState),
+            style: widget.style,
+          ),
+          Container(
+            margin: const EdgeInsets.only(bottom: 20),
+            child: CollapsibleTile(
+              navigationItem: area,
+              isCurrentArea: true,
+              style: widget.style,
+            ),
+          ),
+        ],
+        for (final (index, item) in items.indexed)
+          item.isHeader
+              ? renderSection(context, item, navState)
+              : renderLayerItem(menuState, item, path, [...layer, index]),
+      ],
+    );
+  }
+
+  Widget renderLayerItem(
+    CollapsibleSideNavigationMenuContext menuState,
+    SideNavigationItem item,
+    List<SideNavigationItem> parent,
+    List<int> indexPath,
+  ) {
+    final currentPath = [...parent, item];
+    final isSelected = menuState.selected.isNotEmpty &&
+        indexPath.indexed.every(
+          (e) => menuState.selected.elementAtOrNull(e.$1) == e.$2,
+        );
+    final children = item.children;
+
+    return Container(
+      margin: item.isBackButton ? const EdgeInsets.only(bottom: 20) : null,
+      child: CollapsibleTile(
+        onTap: () {
+          if (children == null || children.isEmpty) {
+            return tapItem(menuState, item, currentPath, indexPath);
+          }
+
+          if (widget.onTapNestedMenuSelectFirst) {
+            return tapItem(
+              menuState,
+              children.first,
+              [...currentPath, children.first],
+              [...indexPath, 0],
+              openLayer: indexPath,
+            );
+          }
+
+          tapItem(menuState, item, currentPath, indexPath,
+              openLayer: indexPath);
+        },
+        isSelected: isSelected,
+        navigationItem: item,
+        style: widget.style,
+      ),
+    );
+  }
+
+  /// Back to the level before, in the layered mode.
+  void goBack(CollapsibleSideNavigationMenuContext menuState) {
+    final layer = menuState.layer;
+    if (layer.isEmpty) return;
+
+    menuState.layer = layer.sublist(0, layer.length - 1);
+    widget.onBack?.call(
+      _itemsOfPath(menuState.navigationItems, menuState.layer) ?? const [],
     );
   }
 
@@ -253,8 +405,9 @@ class _CollapsibleSideNavigationMenuState
     CollapsibleSideNavigationMenuContext menuState,
     SideNavigationItem item,
     List<SideNavigationItem> currentPath,
-    List<int> currentIndexPath,
-  ) {
+    List<int> currentIndexPath, {
+    List<int>? openLayer,
+  }) {
     final navState = Provider.of<CollapsibleSideNavigationContext>(
       context,
       listen: false,
@@ -267,6 +420,9 @@ class _CollapsibleSideNavigationMenuState
     }
 
     menuState.selected = currentIndexPath;
+    if (openLayer != null) {
+      menuState.layer = openLayer;
+    }
 
     if (item.onTap != null) {
       item.onTap!();
@@ -359,3 +515,43 @@ List<int> _keepSelection(
 
   return _itemsOfPath(newMenu, selected) != null ? selected : const [];
 }
+
+/// The level that shows the selected item: the item itself when it has
+/// subitems, otherwise the closest parent; empty at the top level.
+List<int> _layerOf(List<SideNavigationItem> menu, List<int> selected) {
+  final items = _itemsOfPath(menu, selected) ?? const <SideNavigationItem>[];
+
+  for (var depth = items.length; depth > 0; depth--) {
+    final children = items[depth - 1].children;
+    if (children != null && children.isNotEmpty) {
+      return selected.sublist(0, depth);
+    }
+  }
+
+  return const [];
+}
+
+/// The level of [oldMenu] in [newMenu], found like a selection, while it
+/// still has subitems; otherwise the level of [selected].
+List<int> _keepLayer(
+  List<SideNavigationItem> oldMenu,
+  List<SideNavigationItem> newMenu,
+  List<int> layer,
+  List<int> selected,
+) {
+  if (layer.isEmpty) return layer;
+
+  final kept = _keepSelection(oldMenu, newMenu, layer);
+  final children = _itemsOfPath(newMenu, kept)?.lastOrNull?.children;
+  if (children != null && children.isNotEmpty) return kept;
+
+  return _layerOf(newMenu, selected);
+}
+
+bool _samePath(List<int> a, List<int> b) =>
+    a.length == b.length && a.indexed.every((e) => b[e.$1] == e.$2);
+
+/// The arrow back, at the size of the icon theme: the size the menu suggests
+/// is too big for its default margins.
+Widget _backIcon(Color? color, double? size) =>
+    Icon(Icons.arrow_back, color: color);

@@ -1,3 +1,21 @@
+## 0.1.0
+
+* `CollapsibleSideNavigationMenu.mode`: `SideNavigationMenuMode.layered` shows
+  the subitems of an item in place of its level, with the way back on top
+  (`backLabel`, `backIcon` and `onBack`) and the item as the current area,
+  highlighted and not tapped, as in the menu of 2021 of the TRIAL Admin. It
+  goes through any number of levels, opens at the level of `selectedId` and
+  follows it, keeps the level on screen when the menu is rebuilt and marks the
+  parents of the selected item on the levels above. The default, `nested`,
+  keeps the subitems below their parent, as before.
+* The levels slide in, from the right to go deeper and from the left back, in
+  `layerTransitionDuration`.
+* `CollapsibleTile.isCurrentArea`: the colors of a selected item, without its
+  background, and no tap.
+* `CollapsibleSideNavigationMenu.tileBuilder` and `SideNavigationTile`: the
+  app draws the items, the way back and the current area.
+* A README with the usage.
+
 ## 0.0.3
 
 * `CollapsibleSideNavigation.headerBuilder`: the top of the menu for its

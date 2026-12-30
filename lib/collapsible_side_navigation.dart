@@ -6,14 +6,33 @@ import 'package:provider/provider.dart';
 
 import 'side_navigation_item.dart';
 
+// the names are part of the public API, so they keep their case
 enum CollapseSideNavigationMode {
+  // ignore: constant_identifier_names
   AUTO,
+  // ignore: constant_identifier_names
   MANUAL,
+  // ignore: constant_identifier_names
   NONE,
 }
 
+/// Builds the top of the menu for its state, such as the whole logo while the
+/// menu is open and only its first letter while it is closed. [isCollapsed]
+/// changes as soon as the menu starts to close or to open.
+typedef CollapsibleSideNavigationHeaderBuilder = Widget Function(
+  BuildContext context,
+  bool isCollapsed,
+);
+
 class CollapsibleSideNavigation extends StatefulWidget {
+  /// Drawn at the top of the menu, above [child].
   final Widget? header;
+
+  /// Builds the top of the menu, in place of [header]: at the closed width
+  /// while the menu is closed or closing, and at the open width while it is
+  /// open or opening, clipped until the menu is wide enough. The two states
+  /// cross-fade.
+  final CollapsibleSideNavigationHeaderBuilder? headerBuilder;
   final double maxWidth;
   final double minWidth;
   final double elevation;
@@ -22,8 +41,10 @@ class CollapsibleSideNavigation extends StatefulWidget {
   final bool startCollapsed;
   final bool Function(List<SideNavigationItem> path)? onTapMenuItem;
 
-  CollapsibleSideNavigation({
+  const CollapsibleSideNavigation({
+    super.key,
     this.header,
+    this.headerBuilder,
     this.maxWidth = 250.0,
     this.minWidth = 56.0,
     this.elevation = 12.0,
@@ -43,6 +64,7 @@ class CollapsibleSideNavigationContextConsumer extends StatelessWidget {
       builder;
 
   const CollapsibleSideNavigationContextConsumer({
+    super.key,
     required this.builder,
     this.child,
   });
@@ -50,8 +72,8 @@ class CollapsibleSideNavigationContextConsumer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Consumer<CollapsibleSideNavigationContext>(
-      child: child,
       builder: builder,
+      child: child,
     );
   }
 }
@@ -61,6 +83,7 @@ class CollapsibleSideNavigationContextProvider extends StatelessWidget {
   final Widget Function(BuildContext, Widget?)? builder;
 
   const CollapsibleSideNavigationContextProvider({
+    super.key,
     this.child,
     this.builder,
   });
@@ -69,8 +92,8 @@ class CollapsibleSideNavigationContextProvider extends StatelessWidget {
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
       create: (_) => CollapsibleSideNavigationContext(),
-      child: child,
       builder: builder,
+      child: child,
     );
   }
 }
@@ -153,10 +176,11 @@ class CollapsibleSideNavigationContext with ChangeNotifier {
   }
 
   void toggle() {
-    if (!isCollapsed)
+    if (!isCollapsed) {
       collapse();
-    else
+    } else {
       expand();
+    }
   }
 
   void expand() {
@@ -209,7 +233,7 @@ class _CollapsibleSideNavigationController
     super.initState();
     _animationController = AnimationController(
       vsync: this,
-      duration: Duration(milliseconds: 400),
+      duration: const Duration(milliseconds: 400),
       value: widget.collapseMode == CollapseSideNavigationMode.NONE ||
               !widget.startCollapsed
           ? 1
@@ -287,10 +311,15 @@ class _CollapsibleSideNavigationController
           elevation: widget.elevation,
           child: Container(
             width: navState.widthAnimation.value,
+            // `background` and not `surface`, so that themes that still set
+            // `background` keep the color of the menu
+            // ignore: deprecated_member_use
             color: Theme.of(context).colorScheme.background,
             child: Builder(
               builder: (context) {
-                if (navState.collapseMode == CollapseSideNavigationMode.AUTO)
+                final content = withHeader(context, navState);
+
+                if (navState.collapseMode == CollapseSideNavigationMode.AUTO) {
                   return MouseRegion(
                     onEnter: (PointerEvent details) {
                       navState.expand();
@@ -298,15 +327,57 @@ class _CollapsibleSideNavigationController
                     onExit: (PointerEvent details) {
                       navState.collapse();
                     },
-                    child: widget.child,
+                    child: content,
                   );
+                }
 
-                return widget.child!;
+                return content!;
               },
             ),
           ),
         );
       },
+    );
+  }
+
+  /// The child below the header, or only the child when there is no header.
+  Widget? withHeader(
+    BuildContext context,
+    CollapsibleSideNavigationContext navState,
+  ) {
+    final headerBuilder = widget.headerBuilder;
+    if (headerBuilder == null && widget.header == null) return widget.child;
+
+    final isCollapsed = navState.isCollapsed;
+    final header = headerBuilder == null
+        ? widget.header!
+        : AnimatedSwitcher(
+            duration: kThemeAnimationDuration,
+            layoutBuilder: (currentChild, previousChildren) => Stack(
+              alignment: AlignmentDirectional.centerStart,
+              children: [
+                ...previousChildren,
+                if (currentChild != null) currentChild,
+              ],
+            ),
+            child: UnconstrainedBox(
+              key: ValueKey(isCollapsed),
+              alignment: AlignmentDirectional.centerStart,
+              constrainedAxis: Axis.vertical,
+              clipBehavior: Clip.hardEdge,
+              child: SizedBox(
+                width: isCollapsed ? navState.minWidth : navState.maxWidth,
+                child: headerBuilder(context, isCollapsed),
+              ),
+            ),
+          );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        header,
+        Expanded(child: widget.child ?? const SizedBox.shrink()),
+      ],
     );
   }
 }

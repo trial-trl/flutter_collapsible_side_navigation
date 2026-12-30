@@ -16,8 +16,23 @@ enum CollapseSideNavigationMode {
   NONE,
 }
 
+/// Builds the top of the menu for its state, such as the whole logo while the
+/// menu is open and only its first letter while it is closed. [isCollapsed]
+/// changes as soon as the menu starts to close or to open.
+typedef CollapsibleSideNavigationHeaderBuilder = Widget Function(
+  BuildContext context,
+  bool isCollapsed,
+);
+
 class CollapsibleSideNavigation extends StatefulWidget {
+  /// Drawn at the top of the menu, above [child].
   final Widget? header;
+
+  /// Builds the top of the menu, in place of [header]: at the closed width
+  /// while the menu is closed or closing, and at the open width while it is
+  /// open or opening, clipped until the menu is wide enough. The two states
+  /// cross-fade.
+  final CollapsibleSideNavigationHeaderBuilder? headerBuilder;
   final double maxWidth;
   final double minWidth;
   final double elevation;
@@ -29,6 +44,7 @@ class CollapsibleSideNavigation extends StatefulWidget {
   const CollapsibleSideNavigation({
     super.key,
     this.header,
+    this.headerBuilder,
     this.maxWidth = 250.0,
     this.minWidth = 56.0,
     this.elevation = 12.0,
@@ -301,6 +317,8 @@ class _CollapsibleSideNavigationController
             color: Theme.of(context).colorScheme.background,
             child: Builder(
               builder: (context) {
+                final content = withHeader(context, navState);
+
                 if (navState.collapseMode == CollapseSideNavigationMode.AUTO) {
                   return MouseRegion(
                     onEnter: (PointerEvent details) {
@@ -309,16 +327,57 @@ class _CollapsibleSideNavigationController
                     onExit: (PointerEvent details) {
                       navState.collapse();
                     },
-                    child: widget.child,
+                    child: content,
                   );
                 }
 
-                return widget.child!;
+                return content!;
               },
             ),
           ),
         );
       },
+    );
+  }
+
+  /// The child below the header, or only the child when there is no header.
+  Widget? withHeader(
+    BuildContext context,
+    CollapsibleSideNavigationContext navState,
+  ) {
+    final headerBuilder = widget.headerBuilder;
+    if (headerBuilder == null && widget.header == null) return widget.child;
+
+    final isCollapsed = navState.isCollapsed;
+    final header = headerBuilder == null
+        ? widget.header!
+        : AnimatedSwitcher(
+            duration: kThemeAnimationDuration,
+            layoutBuilder: (currentChild, previousChildren) => Stack(
+              alignment: AlignmentDirectional.centerStart,
+              children: [
+                ...previousChildren,
+                if (currentChild != null) currentChild,
+              ],
+            ),
+            child: UnconstrainedBox(
+              key: ValueKey(isCollapsed),
+              alignment: AlignmentDirectional.centerStart,
+              constrainedAxis: Axis.vertical,
+              clipBehavior: Clip.hardEdge,
+              child: SizedBox(
+                width: isCollapsed ? navState.minWidth : navState.maxWidth,
+                child: headerBuilder(context, isCollapsed),
+              ),
+            ),
+          );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        header,
+        Expanded(child: widget.child ?? const SizedBox.shrink()),
+      ],
     );
   }
 }

@@ -5,6 +5,7 @@ import '../app_expansible_panel_list.dart';
 import 'collapsible_side_navigation.dart';
 import 'collapsible_tile.dart';
 import 'side_navigation_item.dart';
+import 'side_navigation_style.dart';
 
 class CollapsibleSideNavigationMenuContext with ChangeNotifier {
   late List<int> _selected;
@@ -34,26 +35,70 @@ class CollapsibleSideNavigationMenu extends StatefulWidget {
   final List<SideNavigationItem> menu;
   final bool onTapNestedMenuSelectFirst;
 
+  /// The `id` of the item of the open page, at any level of the menu, such as
+  /// the current route: the menu selects it, with its parents. A new value
+  /// moves the selection, and null leaves the selection to the taps.
+  final Object? selectedId;
+
+  /// Spacing and sizes of the items, such as the margins that fit the closed
+  /// menu in 56 px.
+  final SideNavigationStyle style;
+
   const CollapsibleSideNavigationMenu({
+    super.key,
     required this.menu,
     this.onTapNestedMenuSelectFirst = false,
+    this.selectedId,
+    this.style = const SideNavigationStyle(),
   });
 
   @override
-  _CollapsibleSideNavigationMenuState createState() =>
+  State<CollapsibleSideNavigationMenu> createState() =>
       _CollapsibleSideNavigationMenuState();
 }
 
 class _CollapsibleSideNavigationMenuState
     extends State<CollapsibleSideNavigationMenu> {
+  late final CollapsibleSideNavigationMenuContext _menuState;
+
+  @override
+  void initState() {
+    super.initState();
+    _menuState = CollapsibleSideNavigationMenuContext(
+      navigationItems: widget.menu,
+      selected: _pathOfId(widget.menu, widget.selectedId) ?? const [],
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant CollapsibleSideNavigationMenu oldWidget) {
+    super.didUpdateWidget(oldWidget);
+
+    final menuChanged = widget.menu != oldWidget.menu;
+    final selectedIdChanged = widget.selectedId != oldWidget.selectedId;
+    if (!menuChanged && !selectedIdChanged) return;
+
+    final selected = widget.selectedId != null || selectedIdChanged
+        ? _pathOfId(widget.menu, widget.selectedId) ?? const <int>[]
+        : _keepSelection(oldWidget.menu, widget.menu, _menuState.selected);
+    if (menuChanged) {
+      _menuState.navigationItems = widget.menu;
+    }
+    _menuState.selected = selected;
+  }
+
+  @override
+  void dispose() {
+    _menuState.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final navState = Provider.of<CollapsibleSideNavigationContext>(context);
 
-    return ChangeNotifierProvider(
-      create: (_) => CollapsibleSideNavigationMenuContext(
-        navigationItems: widget.menu,
-      ),
+    return ChangeNotifierProvider.value(
+      value: _menuState,
       child: Consumer<CollapsibleSideNavigationMenuContext>(
         builder: (context, menuState, child) {
           return ListView.builder(
@@ -69,9 +114,9 @@ class _CollapsibleSideNavigationMenuState
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        SizedBox(height: 18),
+                        const SizedBox(height: 18),
                         Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 18.0),
+                          padding: const EdgeInsets.symmetric(horizontal: 18.0),
                           child: Text(
                             item.label!,
                             maxLines: 1,
@@ -80,7 +125,7 @@ class _CollapsibleSideNavigationMenuState
                             style: Theme.of(context).textTheme.headlineMedium,
                           ),
                         ),
-                        Divider(height: 1.0)
+                        const Divider(height: 1.0)
                       ],
                     ),
                   ),
@@ -107,14 +152,15 @@ class _CollapsibleSideNavigationMenuState
           currentPath,
           menuState.navigationItems,
         );
-        final isSelected = menuState.selected.length > 0 &&
+        final isSelected = menuState.selected.isNotEmpty &&
             currentIndexPath.indexed.every(
               (e) => menuState.selected.elementAtOrNull(e.$1) == e.$2,
             );
 
-        if (item.children != null && item.children!.length > 0) {
+        if (item.children != null && item.children!.isNotEmpty) {
           return Container(
-            margin: item.isBackButton ? EdgeInsets.only(bottom: 20) : null,
+            margin:
+                item.isBackButton ? const EdgeInsets.only(bottom: 20) : null,
             child: AppExpansionPanelList(
               elevation: 0,
               expansionCallback: (panelIndex, isExpanded) {
@@ -143,6 +189,7 @@ class _CollapsibleSideNavigationMenuState
                     isSelected: isSelected,
                     navigationItem: item,
                     disableInteraction: true,
+                    style: widget.style,
                   ),
                   body: Container(
                     color: Theme.of(context)
@@ -168,7 +215,7 @@ class _CollapsibleSideNavigationMenuState
         }
 
         return Container(
-          margin: item.isBackButton ? EdgeInsets.only(bottom: 20) : null,
+          margin: item.isBackButton ? const EdgeInsets.only(bottom: 20) : null,
           child: CollapsibleTile(
             onTap: () => tapItem(
               menuState,
@@ -178,6 +225,7 @@ class _CollapsibleSideNavigationMenuState
             ),
             isSelected: isSelected,
             navigationItem: item,
+            style: widget.style,
           ),
         );
       },
@@ -215,16 +263,16 @@ class _CollapsibleSideNavigationMenuState
     final List<int> path = [];
     List<SideNavigationItem> reference = startReference;
 
-    items.forEach((item) {
+    for (final item in items) {
       final foundIndex = convertItemToPath(item, reference);
 
       if (foundIndex >= 0) {
-        if (item.children != null && item.children!.length > 0) {
+        if (item.children != null && item.children!.isNotEmpty) {
           reference = item.children!;
         }
-        return path.add(foundIndex);
+        path.add(foundIndex);
       }
-    });
+    }
 
     return path;
   }
@@ -241,4 +289,56 @@ class _CollapsibleSideNavigationMenuState
 
     return -1;
   }
+}
+
+/// The index path of the item whose `id` is [id], at any level of [items], or
+/// null when no item has it.
+List<int>? _pathOfId(List<SideNavigationItem> items, Object? id) {
+  if (id == null) return null;
+
+  for (final (index, item) in items.indexed) {
+    if (item.id == id) return [index];
+
+    final children = item.children;
+    if (children != null && children.isNotEmpty) {
+      final path = _pathOfId(children, id);
+      if (path != null) return [index, ...path];
+    }
+  }
+
+  return null;
+}
+
+/// The items of [items] along the index [path], or null when the path no
+/// longer exists.
+List<SideNavigationItem>? _itemsOfPath(
+  List<SideNavigationItem> items,
+  List<int> path,
+) {
+  final result = <SideNavigationItem>[];
+  var level = items;
+
+  for (final index in path) {
+    if (index < 0 || index >= level.length) return null;
+
+    result.add(level[index]);
+    level = level[index].children ?? const [];
+  }
+
+  return result;
+}
+
+/// The selection of [oldMenu] in [newMenu]: the same item when it has an
+/// `id`; otherwise the same position, while it still exists.
+List<int> _keepSelection(
+  List<SideNavigationItem> oldMenu,
+  List<SideNavigationItem> newMenu,
+  List<int> selected,
+) {
+  if (selected.isEmpty) return selected;
+
+  final id = _itemsOfPath(oldMenu, selected)?.last.id;
+  if (id != null) return _pathOfId(newMenu, id) ?? const [];
+
+  return _itemsOfPath(newMenu, selected) != null ? selected : const [];
 }

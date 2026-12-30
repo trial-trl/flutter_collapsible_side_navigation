@@ -6,9 +6,13 @@ import 'package:provider/provider.dart';
 
 import 'side_navigation_item.dart';
 
+// the names are part of the public API, so they keep their case
 enum CollapseSideNavigationMode {
+  // ignore: constant_identifier_names
   AUTO,
+  // ignore: constant_identifier_names
   MANUAL,
+  // ignore: constant_identifier_names
   NONE,
 }
 
@@ -22,7 +26,8 @@ class CollapsibleSideNavigation extends StatefulWidget {
   final bool startCollapsed;
   final bool Function(List<SideNavigationItem> path)? onTapMenuItem;
 
-  CollapsibleSideNavigation({
+  const CollapsibleSideNavigation({
+    super.key,
     this.header,
     this.maxWidth = 250.0,
     this.minWidth = 56.0,
@@ -43,6 +48,7 @@ class CollapsibleSideNavigationContextConsumer extends StatelessWidget {
       builder;
 
   const CollapsibleSideNavigationContextConsumer({
+    super.key,
     required this.builder,
     this.child,
   });
@@ -50,8 +56,8 @@ class CollapsibleSideNavigationContextConsumer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Consumer<CollapsibleSideNavigationContext>(
-      child: child,
       builder: builder,
+      child: child,
     );
   }
 }
@@ -61,6 +67,7 @@ class CollapsibleSideNavigationContextProvider extends StatelessWidget {
   final Widget Function(BuildContext, Widget?)? builder;
 
   const CollapsibleSideNavigationContextProvider({
+    super.key,
     this.child,
     this.builder,
   });
@@ -69,8 +76,8 @@ class CollapsibleSideNavigationContextProvider extends StatelessWidget {
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
       create: (_) => CollapsibleSideNavigationContext(),
-      child: child,
       builder: builder,
+      child: child,
     );
   }
 }
@@ -153,10 +160,11 @@ class CollapsibleSideNavigationContext with ChangeNotifier {
   }
 
   void toggle() {
-    if (!isCollapsed)
+    if (!isCollapsed) {
       collapse();
-    else
+    } else {
       expand();
+    }
   }
 
   void expand() {
@@ -209,7 +217,7 @@ class _CollapsibleSideNavigationController
     super.initState();
     _animationController = AnimationController(
       vsync: this,
-      duration: Duration(milliseconds: 400),
+      duration: const Duration(milliseconds: 400),
       value: widget.collapseMode == CollapseSideNavigationMode.NONE ||
               !widget.startCollapsed
           ? 1
@@ -287,10 +295,13 @@ class _CollapsibleSideNavigationController
           elevation: widget.elevation,
           child: Container(
             width: navState.widthAnimation.value,
+            // `background` and not `surface`, so that themes that still set
+            // `background` keep the color of the menu
+            // ignore: deprecated_member_use
             color: Theme.of(context).colorScheme.background,
             child: Builder(
               builder: (context) {
-                if (navState.collapseMode == CollapseSideNavigationMode.AUTO)
+                if (navState.collapseMode == CollapseSideNavigationMode.AUTO) {
                   return MouseRegion(
                     onEnter: (PointerEvent details) {
                       navState.expand();
@@ -300,6 +311,7 @@ class _CollapsibleSideNavigationController
                     },
                     child: widget.child,
                   );
+                }
 
                 return widget.child!;
               },
